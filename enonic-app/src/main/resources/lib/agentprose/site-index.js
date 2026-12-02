@@ -62,9 +62,22 @@ function hasExplicitTypes(types) {
   return sanitisedTypes(types).length > 0;
 }
 
-/** The NoQL query for the page templates of one site. */
+/** The NoQL query for the page templates of one site (XP resolves templates in the site's own _templates folder). */
 function templateQuery(sitePath) {
-  return "_path LIKE '/content" + String(sitePath).replace(/'/g, '') + "/*' AND type = 'portal:page-template'";
+  return "_parentPath = '/content" + String(sitePath).replace(/'/g, '') + "/_templates' AND type = 'portal:page-template'";
+}
+
+/** The NoQL query for the sites nested under one site. */
+function nestedSiteQuery(sitePath) {
+  return "_path LIKE '/content" + String(sitePath).replace(/'/g, '') + "/*' AND type = 'portal:site'";
+}
+
+/** True when path is one of the roots or below one of them. */
+function within(path, roots) {
+  for (var i = 0; i < (roots || []).length; i++) {
+    if (path === roots[i] || String(path).indexOf(roots[i] + '/') === 0) return true;
+  }
+  return false;
 }
 
 /** The content types the site's page templates render: [type] from every template that has a page. */
@@ -81,10 +94,20 @@ function supportedTypes(templates) {
   return out;
 }
 
-/** True when the content resolves to a page: it has its own page, or a page template supports its type. */
-function renderable(c, supported) {
+/**
+ * True when the content resolves to a page, the way XP's page resolver does: a fragment page, its own
+ * page descriptor, an explicitly selected page template (getTemplate(id) -> content or null; a missing
+ * one falls back to the default), or else a page template of the site that supports its type.
+ */
+function renderable(c, supported, getTemplate) {
   if (!c) return false;
-  if (c.page && c.page.descriptor) return true;
+  var page = c.page;
+  if (page && page.fragment) return true;
+  if (page && page.descriptor) return true;
+  if (page && page.template && getTemplate) {
+    var t = getTemplate(page.template);
+    if (t && t.type === 'portal:page-template') return !!(t.page && t.page.descriptor);
+  }
   return (supported || []).indexOf(c.type) >= 0;
 }
 
@@ -130,6 +153,8 @@ function build(hits, o) {
 
 exports.query = query;
 exports.templateQuery = templateQuery;
+exports.nestedSiteQuery = nestedSiteQuery;
+exports.within = within;
 exports.supportedTypes = supportedTypes;
 exports.renderable = renderable;
 exports.hasExplicitTypes = hasExplicitTypes;

@@ -138,7 +138,11 @@ test('site index query: only this site, candidates without folders/media/templat
   assert.match(q2, /AND type IN \('com\.ex:article'\)$/);
   assert.equal(siteIndex.hasExplicitTypes(['bad type']), false);
   assert.equal(siteIndex.hasExplicitTypes('com.ex:article'), true);
-  assert.match(siteIndex.templateQuery("/my-site'"), /^_path LIKE '\/content\/my-site\/\*' AND type = 'portal:page-template'$/);
+  assert.equal(siteIndex.templateQuery("/my-site'"), "_parentPath = '/content/my-site/_templates' AND type = 'portal:page-template'");
+  assert.equal(siteIndex.nestedSiteQuery('/my-site'), "_path LIKE '/content/my-site/*' AND type = 'portal:site'");
+  assert.equal(siteIndex.within('/my-site/child/x', ['/my-site/child']), true);
+  assert.equal(siteIndex.within('/my-site/child', ['/my-site/child']), true);
+  assert.equal(siteIndex.within('/my-site/children/x', ['/my-site/child']), false);
 });
 
 test('site index: renderable = own page, or a type supported by a page template that has a page', () => {
@@ -153,21 +157,33 @@ test('site index: renderable = own page, or a type supported by a page template 
   assert.equal(siteIndex.renderable({ type: 'com.ex:person' }, supported), false);
   assert.equal(siteIndex.renderable({ type: 'com.ex:person', page: {} }, supported), false);
   assert.equal(siteIndex.renderable({ type: 'com.ex:nopage' }, supported), false);
+  const templates = { good: { type: 'portal:page-template', page: { descriptor: 'app:main' } }, bare: { type: 'portal:page-template' } };
+  const get = (id) => templates[id] || null;
+  assert.equal(siteIndex.renderable({ type: 'com.ex:person', page: { template: 'good' } }, supported, get), true, 'explicit template with a page');
+  assert.equal(siteIndex.renderable({ type: 'com.ex:article', page: { template: 'bare' } }, supported, get), false, 'explicit template without a page');
+  assert.equal(siteIndex.renderable({ type: 'com.ex:article', page: { template: 'gone' } }, supported, get), true, 'missing template falls back to the default');
+  assert.equal(siteIndex.renderable({ type: 'com.ex:person', page: { template: 'gone' } }, supported, get), false);
+  assert.equal(siteIndex.renderable({ type: 'com.ex:person', page: { fragment: { type: 'text' } } }, supported, get), true);
 });
 
-function indexController(cfg, hitsFor, calls = []) {
+function indexController(cfg, hitsFor, calls = [], extra = {}) {
   const site = { _id: 's', _path: '/demo', displayName: 'Demo', data: {} };
   globalThis.app = { name: 'no.salnikov.agentprose' };
   return load('cms/agentprose-index.js', {
-    '/lib/xp/portal': { getSiteConfig: () => cfg, getSite: () => site, pageUrl: (o) => 'https://ex/' + o.id },
+    '/lib/xp/portal': {
+      getSiteConfig: () => assert.fail('the request-branch config must not be read'),
+      getSite: () => site,
+      pageUrl: (o) => (calls.push({ pageUrl: o }), (o.branch || 'request') + '/' + o.id),
+    },
     '/lib/xp/context': { run: (ctx, fn) => (calls.push(ctx), fn()) },
     '/lib/xp/content': {
-      get: () => site,
+      get: (o) => (o.key === 's' ? site : extra.get ? extra.get(o.key) : null),
       getSiteConfig: () => cfg,
       query: (o) => {
         calls.push(o.query);
-        const hits = hitsFor(o.query);
-        return { hits, total: hits.length };
+        const all = hitsFor(o.query);
+        const hits = all.slice(o.start, o.start + o.count);
+        return { hits, total: all.length };
       },
     },
     '/lib/agentprose/site-index': siteIndex,
@@ -175,14 +191,15 @@ function indexController(cfg, hitsFor, calls = []) {
 }
 
 test('site index controller: 404 in Guillotine mode or when disabled, JSON otherwise', () => {
-  const hit = { _id: 'p1', _name: 'p1', displayName: 'P1', type: 'com.ex:article', data: {}, page: { descriptor: 'app:main' } };
-  const get = (cfg) => indexController(cfg, (q) => (q.includes("type = 'portal:page-template'") ? [] : [hit])).get({ branch: 'master' });
+  const hit = { _id: 'p1', _path: '/demo/p1', _name: 'p1', displayName: 'P1', type: 'com.ex:article', data: {}, page: { descriptor: 'app:main' } };
+  const get = (cfg, req = { branch: 'master' }) => indexController(cfg, (q) => (q.includes('_templates') || q.includes("type = 'portal:site'") ? [] : [hit])).get(req);
   assert.equal(get({ source: 'guillotine' }).status, 404);
   assert.equal(get({ noIndex: true }).status, 404);
+  assert.equal(get({ noIndex: true }, { branch: 'draft' }).headers['Cache-Control'], 'private, no-store');
   const r = get({});
   assert.equal(r.status, 200);
   assert.equal(r.contentType, 'application/json');
-  assert.deepEqual(JSON.parse(r.body).posts.map((p) => p.url), ['https://ex/p1']);
+  assert.deepEqual(JSON.parse(r.body).posts.map((p) => p.url), ['master/p1']);
 });
 
 test('site index controller: built as anonymous on master; public cache only for master requests', () => {
@@ -190,21 +207,44 @@ test('site index controller: built as anonymous on master; public cache only for
   const ctrl = indexController({}, () => [], calls);
   const master = ctrl.get({ branch: 'master' });
   const draft = ctrl.get({ branch: 'draft' });
-  const ctx = calls.find((c) => typeof c === 'object');
+  const ctx = calls.find((c) => c && c.principals);
   assert.equal(ctx.branch, 'master');
   assert.deepEqual(ctx.user, { login: 'anonymous', idProvider: 'system' });
   assert.deepEqual(ctx.principals, ['role:system.everyone']);
   assert.equal(master.headers['Cache-Control'], 'public, max-age=300');
   assert.equal(draft.headers['Cache-Control'], 'private, no-store');
+  const urls = calls.filter((c) => c && c.pageUrl).map((c) => c.pageUrl);
+  assert.ok(urls.length > 0 && urls.every((u) => u.branch === 'master'), 'every URL is built for master, whatever branch the request is on');
+  assert.equal(JSON.parse(draft.body).site.url, 'master/s/');
 });
 
-test('site index controller: by default lists only renderable content; named types are listed as chosen', () => {
-  const page = { _id: 'a', _name: 'a', displayName: 'A', type: 'com.ex:article', data: {} };
-  const person = { _id: 'p', _name: 'p', displayName: 'Person', type: 'com.ex:person', data: { text: 'secret' } };
-  const own = { _id: 'o', _name: 'o', displayName: 'Own page', type: 'com.ex:landing', data: {}, page: { descriptor: 'app:main' } };
-  const template = { _id: 't', type: 'portal:page-template', page: { descriptor: 'app:main' }, data: { supports: ['com.ex:article'] } };
-  const hitsFor = (q) => (q.includes("type = 'portal:page-template'") ? [template] : q.includes('type IN') ? [person] : [page, person, own]);
-  const urls = (cfg) => JSON.parse(indexController(cfg, hitsFor).get({ branch: 'master' }).body).posts.map((p) => p.url);
-  assert.deepEqual(urls({}), ['https://ex/a', 'https://ex/o']);
-  assert.deepEqual(urls({ indexTypes: ['com.ex:person'] }), ['https://ex/p']);
+test('site index controller: by default lists only renderable content of this site; named types are listed as chosen', () => {
+  const mk = (id, type, extra = {}) => ({ _id: id, _path: '/demo/' + id, _name: id, displayName: id, type, data: {}, ...extra });
+  const hits = [
+    mk('a', 'com.ex:article'),
+    mk('p', 'com.ex:person', { data: { text: 'secret' } }),
+    mk('o', 'com.ex:landing', { page: { descriptor: 'app:main' } }),
+    mk('t', 'com.ex:person', { page: { template: 'tpl' } }),
+    mk('c', 'com.ex:article', { _path: '/demo/child/c' }),
+    mk('s', 'com.ex:person', { page: { template: 'bare' } }),
+  ];
+  const template = { type: 'portal:page-template', page: { descriptor: 'app:main' }, data: { supports: ['com.ex:article'] } };
+  const hitsFor = (q) =>
+    q.includes('_templates') ? [template]
+    : q.includes("type = 'portal:site'") ? [{ _path: '/demo/child' }]
+    : q.includes('type IN') ? [hits[1]]
+    : hits;
+  const get = (id) => ({ tpl: template, bare: { type: 'portal:page-template' } })[id] || null;
+  const urls = (cfg) => JSON.parse(indexController(cfg, hitsFor, [], { get }).get({ branch: 'master' }).body).posts.map((p) => p.url);
+  assert.deepEqual(urls({}), ['master/a', 'master/o', 'master/t']);
+  assert.deepEqual(urls({ indexTypes: ['com.ex:person'] }), ['master/p']);
+});
+
+test('site index controller: stops scanning once the cap of renderable entries is reached', () => {
+  const calls = [];
+  const many = Array.from({ length: 9000 }, (_, i) => ({ _id: 'x' + i, _path: '/demo/x' + i, _name: 'x' + i, displayName: 'x', type: 'com.ex:a', data: {}, page: { descriptor: 'app:main' } }));
+  const hitsFor = (q) => (q.includes('_templates') || q.includes("type = 'portal:site'") ? [] : many);
+  const r = indexController({}, hitsFor, calls).get({ branch: 'master' });
+  assert.equal(JSON.parse(r.body).posts.length, 2000);
+  assert.equal(calls.filter((c) => typeof c === 'string' && !c.includes('_templates') && !c.includes("= 'portal:site'")).length, 4);
 });

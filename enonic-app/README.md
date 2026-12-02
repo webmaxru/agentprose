@@ -26,7 +26,7 @@ Requires Enonic XP 8.0 or later. Guillotine mode needs [Guillotine](https://mark
 | Guillotine: GraphQL endpoint | Empty = this site's own `/_/com.enonic.app.guillotine:graphql`. Mount it in your site app's `cms/site.yaml` (`apis: ["com.enonic.app.guillotine:graphql"]`). |
 | Guillotine: article URL pattern | Only when Guillotine cannot return page URLs, e.g. `/blog/{slug}/`. |
 | CSS selector of the article body | Rendered pages: where the article text is. Default: `main`, `article` or the largest text block. |
-| Content types to list | Which content `/agentprose.json` lists. Default (empty): only published, everyone-readable content that renders as a page, meaning it has its own page or its type is supported by one of the site's page templates (no folders, media, fragments or templates). Data content such as people or settings is not listed unless you name its type here. |
+| Content types to list | Which content `/agentprose.json` lists. Default (empty): only published, everyone-readable content that renders as a page, meaning it has its own page, an explicitly chosen page template, or a type supported by one of the site's own page templates (no folders, media, fragments or templates). Data content such as people or settings is not listed unless you name its type here. |
 | Do not publish /agentprose.json | Turns the site index off. |
 | Tool name prefix, navigate tool, subscribe/about/contact links | Same as the script tag's `data-prefix`, `data-navigate`, `data-subscribe`, `data-about`, `data-contact`. |
 | agentprose Cloud site key | A `pk_` key turns on usage analytics and hosted search (agentprose.cloud). Your Cloud site's allowed domains must include the site's host. |
@@ -49,7 +49,7 @@ In Guillotine mode: `data-adapter="enonic" data-endpoint="…/_/com.enonic.app.g
 
 `<site>/agentprose.json` is built the same way for every caller: as an anonymous visitor on the master branch. It lists only published content that everyone can read, never drafts or content behind permissions, whoever requests it and however they are logged in. That is why it is served with `Cache-Control: public, max-age=300` (requests on other branches get `private, no-store`).
 
-With "Content types to list" empty, the index lists only content that renders as a page: content with its own page, or of a type that one of the site's page templates supports. With types named, it lists published, everyone-readable content of those types. Content types that are data rather than pages (people, settings) stay out until you name them.
+With "Content types to list" empty, the index lists only content that renders as a page: content with its own page, content with an explicitly chosen page template, or content of a type that one of the site's own page templates supports. Content of sites nested under this one is left to those sites. With types named, it lists published, everyone-readable content of those types. Content types that are data rather than pages (people, settings) stay out until you name them.
 
 ## Privacy
 

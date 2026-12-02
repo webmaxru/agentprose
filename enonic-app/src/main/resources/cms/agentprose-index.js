@@ -21,17 +21,33 @@ var ANONYMOUS = {
   principals: ['role:system.everyone'],
 };
 
-function allHits(q, limit) {
-  var hits = [];
-  for (var start = 0; start < limit; start += BATCH) {
+function find(q, accept, max, scanLimit) {
+  var out = [];
+  for (var start = 0; start < scanLimit && out.length < max; start += BATCH) {
     var r = content.query({ start: start, count: BATCH, query: q, sort: 'publish.first DESC' });
-    hits = hits.concat(r.hits);
+    for (var i = 0; i < r.hits.length && out.length < max; i++) {
+      if (!accept || accept(r.hits[i])) out.push(r.hits[i]);
+    }
     if (start + BATCH >= r.total) break;
   }
-  return hits;
+  return out;
 }
 
-function publicIndex(siteId, siteUrl, pageUrl) {
+function templateLookup() {
+  var seen = {};
+  return function (id) {
+    if (!(id in seen)) {
+      try {
+        seen[id] = content.get({ key: id });
+      } catch (e) {
+        seen[id] = null;
+      }
+    }
+    return seen[id];
+  };
+}
+
+function publicIndex(siteId) {
   var site = content.get({ key: siteId });
   var cfg = site && content.getSiteConfig({ key: siteId, applicationKey: app.name });
   if (!site || !cfg) return null;
@@ -39,28 +55,39 @@ function publicIndex(siteId, siteUrl, pageUrl) {
 
   var hits;
   if (index.hasExplicitTypes(cfg.indexTypes)) {
-    hits = allHits(index.query(site._path, cfg.indexTypes), MAX).slice(0, MAX);
+    hits = find(index.query(site._path, cfg.indexTypes), null, MAX, MAX);
   } else {
-    var supported = index.supportedTypes(allHits(index.templateQuery(site._path), BATCH));
-    hits = allHits(index.query(site._path, null), SCAN_LIMIT)
-      .filter(function (c) {
-        return index.renderable(c, supported);
-      })
-      .slice(0, MAX);
+    var supported = index.supportedTypes(find(index.templateQuery(site._path), null, BATCH, BATCH));
+    var nested = find(index.nestedSiteQuery(site._path), null, BATCH, BATCH).map(function (n) {
+      return n._path;
+    });
+    var getTemplate = templateLookup();
+    hits = find(
+      index.query(site._path, null),
+      function (c) {
+        return !index.within(c._path, nested) && index.renderable(c, supported, getTemplate);
+      },
+      MAX,
+      SCAN_LIMIT,
+    );
   }
-  return index.build(hits, { site: site, siteUrl: siteUrl, pageUrl: pageUrl, generated: new Date().toISOString() });
+  return index.build(hits, {
+    site: site,
+    siteUrl: portal.pageUrl({ id: site._id, type: 'absolute', branch: 'master' }),
+    pageUrl: function (c) {
+      return portal.pageUrl({ id: c._id, type: 'absolute', branch: 'master' });
+    },
+    generated: new Date().toISOString(),
+  });
 }
 
 exports.get = function (req) {
-  var cfg = portal.getSiteConfig() || {};
-  if (cfg.source === 'guillotine' || cfg.noIndex === true || cfg.noIndex === 'true') return { status: 404 };
   var site = portal.getSite();
-  var siteUrl = portal.pageUrl({ id: site._id, type: 'absolute' });
-  var body = context.run(ANONYMOUS, function () {
-    return publicIndex(site._id, siteUrl, function (c) {
-      return portal.pageUrl({ id: c._id, type: 'absolute' });
+  var body =
+    site &&
+    context.run(ANONYMOUS, function () {
+      return publicIndex(site._id);
     });
-  });
   if (!body) return { status: 404, headers: { 'Cache-Control': 'private, no-store' } };
   var master = req && req.branch === 'master';
   return {
