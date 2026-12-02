@@ -5,6 +5,8 @@ plugins {
 
 dependencies {
     include xplibs.portal
+    include xplibs.content
+    include xplibs.context
     include 'com.enonic.lib:lib-asset:2.0.1'
 }
 

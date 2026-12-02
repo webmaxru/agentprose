@@ -51,12 +51,50 @@ function cut(s, n) {
   return (sp > n * 0.6 ? c.slice(0, sp) : c) + '…';
 }
 
-/** The NoQL query for one site's indexable content. */
-function query(sitePath, types) {
-  var q = "_path LIKE '/content" + String(sitePath).replace(/'/g, '') + "/*'";
-  var only = [].concat(types || []).filter(function (t) {
+function sanitisedTypes(types) {
+  return [].concat(types || []).filter(function (t) {
     return typeof t === 'string' && /^[\w.-]+:[\w.-]+$/.test(t);
   });
+}
+
+/** True when the editor chose the content types to list; false means "everything that has a page". */
+function hasExplicitTypes(types) {
+  return sanitisedTypes(types).length > 0;
+}
+
+/** The NoQL query for the page templates of one site. */
+function templateQuery(sitePath) {
+  return "_path LIKE '/content" + String(sitePath).replace(/'/g, '') + "/*' AND type = 'portal:page-template'";
+}
+
+/** The content types the site's page templates render: [type] from every template that has a page. */
+function supportedTypes(templates) {
+  var out = [];
+  for (var i = 0; i < (templates || []).length; i++) {
+    var t = templates[i];
+    if (!t || !t.page || !t.page.descriptor) continue;
+    var supports = (t.data && t.data.supports) || [];
+    [].concat(supports).forEach(function (s) {
+      if (typeof s === 'string' && s && out.indexOf(s) < 0) out.push(s);
+    });
+  }
+  return out;
+}
+
+/** True when the content resolves to a page: it has its own page, or a page template supports its type. */
+function renderable(c, supported) {
+  if (!c) return false;
+  if (c.page && c.page.descriptor) return true;
+  return (supported || []).indexOf(c.type) >= 0;
+}
+
+/**
+ * The NoQL query for one site's indexable content. With no editor-chosen types it is a broad
+ * candidate set (no folders, media or templates); the caller keeps only what renders (renderable()).
+ */
+function query(sitePath, types) {
+  var q = "_path LIKE '/content" + String(sitePath).replace(/'/g, '') + "/*'";
+  var only = sanitisedTypes(types);
   if (only.length) q += ' AND type IN (' + only.map(function (t) { return "'" + t + "'"; }).join(', ') + ')';
   else q += ' AND type NOT IN (' + SKIP_TYPES.map(function (t) { return "'" + t + "'"; }).join(', ') + ") AND type NOT LIKE 'media:*'";
   return q;
@@ -91,5 +129,9 @@ function build(hits, o) {
 }
 
 exports.query = query;
+exports.templateQuery = templateQuery;
+exports.supportedTypes = supportedTypes;
+exports.renderable = renderable;
+exports.hasExplicitTypes = hasExplicitTypes;
 exports.build = build;
 exports.text = text;

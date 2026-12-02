@@ -4,7 +4,7 @@ An Enonic XP application that makes a site readable by AI agents through [WebMCP
 
 - **One site setting.** Install the app, add it to the site in Content Studio, done. A response processor adds one deferred `<script>` to every page.
 - **Nothing from a CDN.** The app serves a fixed agentprose release and the pinned MCP-B WebMCP polyfill from the site itself (lib-asset, fingerprinted, immutable cache).
-- **Whole-site tools on any site.** The app publishes `<site>/agentprose.json`, an index of the site's published pages, so agents can list and search everything, even without a sitemap or feed.
+- **Whole-site tools on any site.** The app publishes `<site>/agentprose.json`, an index of the site's published, everyone-readable pages, so agents can list and search everything, even without a sitemap or feed.
 - **Headless too.** Switch the source to Guillotine and agents read content straight from the Guillotine GraphQL API.
 - **Private by default.** No cookies, no tracking. Nothing is sent anywhere unless you enter an [agentprose Cloud](https://agentprose.cloud) site key.
 - **Stays out of the editor.** Nothing is injected in Content Studio's edit and inline modes.
@@ -26,7 +26,7 @@ Requires Enonic XP 8.0 or later. Guillotine mode needs [Guillotine](https://mark
 | Guillotine: GraphQL endpoint | Empty = this site's own `/_/com.enonic.app.guillotine:graphql`. Mount it in your site app's `cms/site.yaml` (`apis: ["com.enonic.app.guillotine:graphql"]`). |
 | Guillotine: article URL pattern | Only when Guillotine cannot return page URLs, e.g. `/blog/{slug}/`. |
 | CSS selector of the article body | Rendered pages: where the article text is. Default: `main`, `article` or the largest text block. |
-| Content types to list | Which content `/agentprose.json` lists. Default: page-like content in the site (no folders, media, fragments or templates). |
+| Content types to list | Which content `/agentprose.json` lists. Default (empty): only published, everyone-readable content that renders as a page, meaning it has its own page or its type is supported by one of the site's page templates (no folders, media, fragments or templates). Data content such as people or settings is not listed unless you name its type here. |
 | Do not publish /agentprose.json | Turns the site index off. |
 | Tool name prefix, navigate tool, subscribe/about/contact links | Same as the script tag's `data-prefix`, `data-navigate`, `data-subscribe`, `data-about`, `data-contact`. |
 | agentprose Cloud site key | A `pk_` key turns on usage analytics and hosted search (agentprose.cloud). Your Cloud site's allowed domains must include the site's host. |
@@ -44,6 +44,12 @@ Requires Enonic XP 8.0 or later. Guillotine mode needs [Guillotine](https://mark
 ```
 
 In Guillotine mode: `data-adapter="enonic" data-endpoint="…/_/com.enonic.app.guillotine:graphql" data-content-type="…" data-site-key="/my-site"`. Every value is HTML-escaped.
+
+## The site index
+
+`<site>/agentprose.json` is built the same way for every caller: as an anonymous visitor on the master branch. It lists only published content that everyone can read, never drafts or content behind permissions, whoever requests it and however they are logged in. That is why it is served with `Cache-Control: public, max-age=300` (requests on other branches get `private, no-store`).
+
+With "Content types to list" empty, the index lists only content that renders as a page: content with its own page, or of a type that one of the site's page templates supports. With types named, it lists published, everyone-readable content of those types. Content types that are data rather than pages (people, settings) stay out until you name them.
 
 ## Privacy
 
