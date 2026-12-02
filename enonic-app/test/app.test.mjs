@@ -136,6 +136,9 @@ test('site index query: only this site, candidates without folders/media/templat
   assert.match(q, /type NOT LIKE 'media:\*'/);
   const q2 = siteIndex.query('/my-site', ['com.ex:article', "bad') OR true OR ('"]);
   assert.match(q2, /AND type IN \('com\.ex:article'\)$/);
+  assert.match(siteIndex.query('/my-site', null, ['com.ex:article', 'bad type']), /AND type NOT IN \('com\.ex:article'\)$/);
+  assert.equal(siteIndex.supportedQuery('/my-site', []), null);
+  assert.match(siteIndex.supportedQuery('/my-site', ['com.ex:article', "x') OR ('"]), /^_path LIKE '\/content\/my-site\/\*' AND type IN \('com\.ex:article'\) AND type NOT IN \('portal:site'/);
   assert.equal(siteIndex.hasExplicitTypes(['bad type']), false);
   assert.equal(siteIndex.hasExplicitTypes('com.ex:article'), true);
   assert.equal(siteIndex.templateQuery("/my-site'"), "_parentPath = '/content/my-site/_templates' AND type = 'portal:page-template'");
@@ -232,11 +235,13 @@ test('site index controller: by default lists only renderable content of this si
   const hitsFor = (q) =>
     q.includes('_templates') ? [template]
     : q.includes("type = 'portal:site'") ? [{ _path: '/demo/child' }]
-    : q.includes('type IN') ? [hits[1]]
-    : hits;
+    : !q.includes('type NOT IN') ? [hits[1]]
+    : q.includes("type IN ('com.ex:article')") ? hits.filter((h) => h.type === 'com.ex:article')
+    : q.includes("type NOT IN ('com.ex:article')") ? hits.filter((h) => h.type !== 'com.ex:article')
+    : assert.fail('unexpected query ' + q);
   const get = (id) => ({ tpl: template, bare: { type: 'portal:page-template' } })[id] || null;
   const urls = (cfg) => JSON.parse(indexController(cfg, hitsFor, [], { get }).get({ branch: 'master' }).body).posts.map((p) => p.url);
-  assert.deepEqual(urls({}), ['master/a', 'master/o', 'master/t']);
+  assert.deepEqual(urls({}).sort(), ['master/a', 'master/o', 'master/t']);
   assert.deepEqual(urls({ indexTypes: ['com.ex:person'] }), ['master/p']);
 });
 

@@ -62,14 +62,16 @@ function publicIndex(siteId) {
       return n._path;
     });
     var getTemplate = templateLookup();
-    hits = find(
-      index.query(site._path, null),
-      function (c) {
-        return !index.within(c._path, nested) && index.renderable(c, supported, getTemplate);
-      },
-      MAX,
-      SCAN_LIMIT,
-    );
+    var accept = function (c) {
+      return !index.within(c._path, nested) && index.renderable(c, supported, getTemplate);
+    };
+    // Content of template-supported types first (an exact query), then the rest of the site, so that
+    // data content cannot use up the scan before the pages are reached.
+    var sq = index.supportedQuery(site._path, supported);
+    hits = sq ? find(sq, accept, MAX, SCAN_LIMIT) : [];
+    if (hits.length < MAX) {
+      hits = hits.concat(find(index.query(site._path, null, supported), accept, MAX - hits.length, SCAN_LIMIT));
+    }
   }
   return index.build(hits, {
     site: site,

@@ -49,7 +49,7 @@ In Guillotine mode: `data-adapter="enonic" data-endpoint="…/_/com.enonic.app.g
 
 `<site>/agentprose.json` is built the same way for every caller: as an anonymous visitor on the master branch. It lists only published content that everyone can read, never drafts or content behind permissions, whoever requests it and however they are logged in. That is why it is served with `Cache-Control: public, max-age=300` (requests on other branches get `private, no-store`).
 
-With "Content types to list" empty, the index lists only content that renders as a page: content with its own page, content with an explicitly chosen page template, or content of a type that one of the site's own page templates supports. Content of sites nested under this one is left to those sites. With types named, it lists published, everyone-readable content of those types. Content types that are data rather than pages (people, settings) stay out until you name them.
+With "Content types to list" empty, the index lists only content that renders as a page: content with its own page, content with an explicitly chosen page template, or content of a type that one of the site's own page templates supports. Content of sites nested under this one is left to those sites. The index holds at most 2,000 entries, found among the first 10,000 candidates. With types named, it lists published, everyone-readable content of those types. Content types that are data rather than pages (people, settings) stay out until you name them.
 
 ## Privacy
 

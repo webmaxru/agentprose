@@ -111,16 +111,36 @@ function renderable(c, supported, getTemplate) {
   return (supported || []).indexOf(c.type) >= 0;
 }
 
+function quoted(list) {
+  return list.map(function (t) { return "'" + t + "'"; }).join(', ');
+}
+
+function baseQuery(sitePath) {
+  return "_path LIKE '/content" + String(sitePath).replace(/'/g, '') + "/*'";
+}
+
+var NOT_SKIPPED = ' AND type NOT IN (' + quoted(SKIP_TYPES) + ") AND type NOT LIKE 'media:*'";
+
 /**
- * The NoQL query for one site's indexable content. With no editor-chosen types it is a broad
- * candidate set (no folders, media or templates); the caller keeps only what renders (renderable()).
+ * The NoQL query for one site's indexable content. With editor-chosen types: those types. Without: a
+ * broad candidate set (no folders, media or templates; minus the types in `exclude`) from which the
+ * caller keeps what renders (renderable()).
  */
-function query(sitePath, types) {
-  var q = "_path LIKE '/content" + String(sitePath).replace(/'/g, '') + "/*'";
+function query(sitePath, types, exclude) {
+  var q = baseQuery(sitePath);
   var only = sanitisedTypes(types);
-  if (only.length) q += ' AND type IN (' + only.map(function (t) { return "'" + t + "'"; }).join(', ') + ')';
-  else q += ' AND type NOT IN (' + SKIP_TYPES.map(function (t) { return "'" + t + "'"; }).join(', ') + ") AND type NOT LIKE 'media:*'";
+  if (only.length) return q + ' AND type IN (' + quoted(only) + ')';
+  q += NOT_SKIPPED;
+  var out = sanitisedTypes(exclude);
+  if (out.length) q += ' AND type NOT IN (' + quoted(out) + ')';
   return q;
+}
+
+/** The NoQL query for the content of the types the site's page templates support, or null for none. */
+function supportedQuery(sitePath, supported) {
+  var only = sanitisedTypes(supported);
+  if (!only.length) return null;
+  return baseQuery(sitePath) + ' AND type IN (' + quoted(only) + ')' + NOT_SKIPPED;
 }
 
 /**
@@ -152,6 +172,7 @@ function build(hits, o) {
 }
 
 exports.query = query;
+exports.supportedQuery = supportedQuery;
 exports.templateQuery = templateQuery;
 exports.nestedSiteQuery = nestedSiteQuery;
 exports.within = within;
