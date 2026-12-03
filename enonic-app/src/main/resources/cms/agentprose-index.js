@@ -65,12 +65,12 @@ function publicIndex(siteId) {
     var accept = function (c) {
       return !index.within(c._path, nested) && index.renderable(c, supported, getTemplate);
     };
-    // Content of template-supported types first (an exact query), then the rest of the site, so that
-    // data content cannot use up the scan before the pages are reached.
-    var sq = index.supportedQuery(site._path, supported);
+    // Nested sites are excluded in NoQL so they cannot exhaust the scan. Template-supported types
+    // first, then the rest, so data content cannot crowd pages out.
+    var sq = index.supportedQuery(site._path, supported, nested);
     hits = sq ? find(sq, accept, MAX, SCAN_LIMIT) : [];
     if (hits.length < MAX) {
-      hits = hits.concat(find(index.query(site._path, null, supported), accept, MAX - hits.length, SCAN_LIMIT));
+      hits = hits.concat(find(index.query(site._path, null, supported, nested), accept, MAX - hits.length, SCAN_LIMIT));
     }
   }
   return index.build(hits, {

@@ -137,8 +137,9 @@ test('site index query: only this site, candidates without folders/media/templat
   const q2 = siteIndex.query('/my-site', ['com.ex:article', "bad') OR true OR ('"]);
   assert.match(q2, /AND type IN \('com\.ex:article'\)$/);
   assert.match(siteIndex.query('/my-site', null, ['com.ex:article', 'bad type']), /AND type NOT IN \('com\.ex:article'\)$/);
+  assert.match(siteIndex.query('/my-site', null, null, ["/child'", '/other']), /_path NOT LIKE '\/content\/child\/\*' AND _path NOT LIKE '\/content\/other\/\*'/);
   assert.equal(siteIndex.supportedQuery('/my-site', []), null);
-  assert.match(siteIndex.supportedQuery('/my-site', ['com.ex:article', "x') OR ('"]), /^_path LIKE '\/content\/my-site\/\*' AND type IN \('com\.ex:article'\) AND type NOT IN \('portal:site'/);
+  assert.match(siteIndex.supportedQuery('/my-site', ['com.ex:article', "x') OR ('"], ['/my-site/nested']), /^_path LIKE '\/content\/my-site\/\*' AND _path NOT LIKE '\/content\/my-site\/nested\/\*' AND type IN \('com\.ex:article'\) AND type NOT IN \('portal:site'/);
   assert.equal(siteIndex.hasExplicitTypes(['bad type']), false);
   assert.equal(siteIndex.hasExplicitTypes('com.ex:article'), true);
   assert.equal(siteIndex.templateQuery("/my-site'"), "_parentPath = '/content/my-site/_templates' AND type = 'portal:page-template'");
@@ -239,14 +240,32 @@ test('site index controller: by default lists only renderable content of this si
   const hitsFor = (q) =>
     q.includes('_templates') ? [template]
     : q.includes("type = 'portal:site'") ? [{ _path: '/demo/child' }]
-    : !q.includes('type NOT IN') ? [hits[1]]
-    : q.includes("type IN ('com.ex:article')") ? hits.filter((h) => h.type === 'com.ex:article')
+    : q.includes("type IN ('com.ex:person')") ? [hits[1]]
+    : q.includes("type IN ('com.ex:article')") ? hits.filter((h) => h.type === 'com.ex:article' && !h._path.startsWith('/demo/child/'))
     : q.includes("type NOT IN ('com.ex:article')") ? hits.filter((h) => h.type !== 'com.ex:article')
     : assert.fail('unexpected query ' + q);
   const get = (id) => ({ tpl: template, bare: { type: 'portal:page-template' } })[id] || null;
   const urls = (cfg) => JSON.parse(indexController(cfg, hitsFor, [], { get }).get({ branch: 'master' }).body).posts.map((p) => p.url);
   assert.deepEqual(urls({}).sort(), ['master/a', 'master/o', 'master/t']);
   assert.deepEqual(urls({ indexTypes: ['com.ex:person'] }), ['master/p']);
+});
+
+test('site index controller: nested sites are excluded in NoQL so they cannot exhaust the scan', () => {
+  const calls = [];
+  const template = { type: 'portal:page-template', page: { descriptor: 'app:main' }, data: { supports: ['com.ex:article'] } };
+  const nested = Array.from({ length: 50 }, (_, i) => ({
+    _id: 'n' + i, _path: '/demo/child/n' + i, _name: 'n' + i, displayName: 'n', type: 'com.ex:article', data: {},
+  }));
+  const page = { _id: 'a', _path: '/demo/a', _name: 'a', displayName: 'A', type: 'com.ex:article', data: {} };
+  const hitsFor = (q) => {
+    if (q.includes('_templates')) return [template];
+    if (q.includes("type = 'portal:site'")) return [{ _path: '/demo/child' }];
+    assert.match(q, /_path NOT LIKE '\/content\/demo\/child\/\*'/);
+    return q.includes("type IN ('com.ex:article')") ? [page] : [];
+  };
+  const r = indexController({}, hitsFor, calls).get({ branch: 'master' });
+  assert.deepEqual(JSON.parse(r.body).posts.map((p) => p.url), ['master/a']);
+  assert.equal(nested.length, 50);
 });
 
 test('site index controller: stops scanning once the cap of renderable entries is reached', () => {

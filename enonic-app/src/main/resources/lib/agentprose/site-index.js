@@ -62,14 +62,18 @@ function hasExplicitTypes(types) {
   return sanitisedTypes(types).length > 0;
 }
 
+function contentPath(sitePath) {
+  return String(sitePath || '').replace(/'/g, '');
+}
+
 /** The NoQL query for the page templates of one site (XP resolves templates in the site's own _templates folder). */
 function templateQuery(sitePath) {
-  return "_parentPath = '/content" + String(sitePath).replace(/'/g, '') + "/_templates' AND type = 'portal:page-template'";
+  return "_parentPath = '/content" + contentPath(sitePath) + "/_templates' AND type = 'portal:page-template'";
 }
 
 /** The NoQL query for the sites nested under one site. */
 function nestedSiteQuery(sitePath) {
-  return "_path LIKE '/content" + String(sitePath).replace(/'/g, '') + "/*' AND type = 'portal:site'";
+  return "_path LIKE '/content" + contentPath(sitePath) + "/*' AND type = 'portal:site'";
 }
 
 /** True when path is one of the roots or below one of them. */
@@ -124,7 +128,17 @@ function quoted(list) {
 }
 
 function baseQuery(sitePath) {
-  return "_path LIKE '/content" + String(sitePath).replace(/'/g, '') + "/*'";
+  return "_path LIKE '/content" + contentPath(sitePath) + "/*'";
+}
+
+/** Exclude content under nested sites so their nodes cannot consume the scan budget. */
+function outsideNested(nestedPaths) {
+  var out = '';
+  for (var i = 0; i < (nestedPaths || []).length; i++) {
+    var p = contentPath(nestedPaths[i]);
+    if (p) out += " AND _path NOT LIKE '/content" + p + "/*'";
+  }
+  return out;
 }
 
 var NOT_SKIPPED = ' AND type NOT IN (' + quoted(SKIP_TYPES) + ") AND type NOT LIKE 'media:*'";
@@ -132,10 +146,10 @@ var NOT_SKIPPED = ' AND type NOT IN (' + quoted(SKIP_TYPES) + ") AND type NOT LI
 /**
  * The NoQL query for one site's indexable content. With editor-chosen types: those types. Without: a
  * broad candidate set (no folders, media or templates; minus the types in `exclude`) from which the
- * caller keeps what renders (renderable()).
+ * caller keeps what renders (renderable()). nestedPaths are excluded in NoQL.
  */
-function query(sitePath, types, exclude) {
-  var q = baseQuery(sitePath);
+function query(sitePath, types, exclude, nestedPaths) {
+  var q = baseQuery(sitePath) + outsideNested(nestedPaths);
   var only = sanitisedTypes(types);
   if (only.length) return q + ' AND type IN (' + quoted(only) + ')';
   q += NOT_SKIPPED;
@@ -145,10 +159,10 @@ function query(sitePath, types, exclude) {
 }
 
 /** The NoQL query for the content of the types the site's page templates support, or null for none. */
-function supportedQuery(sitePath, supported) {
+function supportedQuery(sitePath, supported, nestedPaths) {
   var only = sanitisedTypes(supported);
   if (!only.length) return null;
-  return baseQuery(sitePath) + ' AND type IN (' + quoted(only) + ')' + NOT_SKIPPED;
+  return baseQuery(sitePath) + outsideNested(nestedPaths) + ' AND type IN (' + quoted(only) + ')' + NOT_SKIPPED;
 }
 
 /**
