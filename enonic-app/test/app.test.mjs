@@ -250,6 +250,20 @@ test('site index controller: by default lists only renderable content of this si
   assert.deepEqual(urls({ indexTypes: ['com.ex:person'] }), ['master/p']);
 });
 
+test('site index controller: discovers more than one batch of nested sites', () => {
+  const calls = [];
+  const many = Array.from({ length: 600 }, (_, i) => ({ _id: 's' + i, _path: '/demo/n' + i, type: 'portal:site' }));
+  const hitsFor = (q) => {
+    if (q.includes('_templates')) return [];
+    if (q.includes("type = 'portal:site'")) return many;
+    return [];
+  };
+  indexController({}, hitsFor, calls).get({ branch: 'master' });
+  const listing = calls.filter((c) => typeof c === 'string' && c.includes("type NOT LIKE 'media:*'")).join('\n');
+  assert.match(listing, /_path NOT LIKE '\/content\/demo\/n599\/\*'/);
+  assert.match(listing, /_path NOT LIKE '\/content\/demo\/n0\/\*'/);
+});
+
 test('site index controller: nested sites are excluded in NoQL so they cannot exhaust the scan', () => {
   const calls = [];
   const template = { type: 'portal:page-template', page: { descriptor: 'app:main' }, data: { supports: ['com.ex:article'] } };

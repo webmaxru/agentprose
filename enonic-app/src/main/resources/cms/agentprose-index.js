@@ -58,7 +58,8 @@ function publicIndex(siteId) {
     hits = find(index.query(site._path, cfg.indexTypes), null, MAX, MAX);
   } else {
     var supported = index.supportedTypes(find(index.templateQuery(site._path), null, BATCH, BATCH));
-    var nested = find(index.nestedSiteQuery(site._path), null, BATCH, BATCH).map(function (n) {
+    // Up to SCAN_LIMIT nested sites (not one BATCH): omitted children would leak into the parent index.
+    var nested = find(index.nestedSiteQuery(site._path), null, SCAN_LIMIT, SCAN_LIMIT).map(function (n) {
       return n._path;
     });
     var getTemplate = templateLookup();
