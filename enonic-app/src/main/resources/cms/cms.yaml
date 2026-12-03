@@ -34,7 +34,7 @@ form:
   - type: "TextLine"
     name: "indexTypes"
     label: "Rendered pages: content types to list (optional)"
-    helpText: "Which content the site index (/agentprose.json) lists, for example com.example.myapp:article. Content of these types is listed once it is published and readable by everyone. Default (empty): only published, everyone-readable content that renders as a page, that is content with its own page or of a type that one of the site's page templates supports (no folders, media or templates). Data content such as people or settings is not listed unless you name its type here."
+    helpText: "Which content the site index (/agentprose.json) lists, for example com.example.myapp:article. Content of these types is listed once it is published and readable by everyone. Default (empty): only published, everyone-readable content that renders as a page, that is content with its own page, an explicitly chosen page template, or a type that one of the site's own page templates supports (no folders, media or templates). Data content such as people or settings is not listed unless you name its type here."
     occurrences:
       min: 0
       max: 0

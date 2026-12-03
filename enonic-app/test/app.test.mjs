@@ -167,6 +167,10 @@ test('site index: renderable = own page, or a type supported by a page template 
   assert.equal(siteIndex.renderable({ type: 'com.ex:article', page: { template: 'gone' } }, supported, get), true, 'missing template falls back to the default');
   assert.equal(siteIndex.renderable({ type: 'com.ex:person', page: { template: 'gone' } }, supported, get), false);
   assert.equal(siteIndex.renderable({ type: 'com.ex:person', page: { fragment: { type: 'text' } } }, supported, get), true);
+  assert.equal(siteIndex.renderable({ type: 'com.ex:article', page: {} }, supported, get), false, 'page present but incomplete is not renderable');
+  assert.equal(siteIndex.renderable({ type: 'com.ex:article', page: { config: {} } }, supported, get), false);
+  assert.equal(siteIndex.renderable({ type: 'com.ex:article' }, supported, get), true, 'no page falls back to the default template');
+
 });
 
 function indexController(cfg, hitsFor, calls = [], extra = {}) {
