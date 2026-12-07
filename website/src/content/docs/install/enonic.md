@@ -14,7 +14,7 @@ The agentprose app makes an Enonic XP site readable by AI agents with one site s
 What the app does:
 
 - Serves a fixed agentprose release and the pinned [WebMCP polyfill](../../concepts/polyfill/) from your site (lib-asset, fingerprinted URLs). No CDN.
-- Publishes `<site>/agentprose.json`, an [index](../../guides/large-archives/) of the site's published content, so `list_posts` and `search_posts` cover the whole site.
+- Publishes `<site>/agentprose.json`, an [index](../../guides/large-archives/) of the site's published, everyone-readable pages (content that renders at a URL, or the types you name). It is built as an anonymous visitor, so it is the same for everyone. `list_posts` and `search_posts` cover the whole site.
 - Injects nothing in Content Studio's edit and inline modes; the 🔌 inspector can be switched on for preview.
 
 ## Settings

@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Tooling around the library:
 
+### Fixed
+- Enonic XP app (`enonic-app/`): `/agentprose.json` is built as an anonymous visitor on master, so the `public` cache header is correct and drafts or permission-restricted content never reach it; by default it lists only content that renders as a page (own page, explicit template, or a type supported by a page template of the site), no longer every custom content type. README and the "content types to list" help text say so.
+
 ### Changed
 - WordPress plugin 0.1.6 (`wordpress-plugin/`): bundles agentprose 0.1.6 (`node wordpress-plugin/sync.mjs 0.1.6`); reaches wordpress.org once it is committed to SVN (trunk + `tags/0.1.6`).
 - Enonic XP app 0.1.6 (`enonic-app/`): bundles agentprose 0.1.6 (`node enonic-app/sync.mjs 0.1.6`); the jar and the Maven repo update with a GitHub Release `enonic-v0.1.6`.
