@@ -106,20 +106,17 @@ function supportedTypes(templates) {
 function renderable(c, supported, getTemplate) {
   if (!c) return false;
   var page = c.page;
-  if (page) {
-    if (page.fragment) return true;
-    if (page.descriptor) return true;
-    if (page.template) {
-      if (getTemplate) {
-        var t = getTemplate(page.template);
-        // Explicit template found: XP renders it only when it has a page. Missing template: fall back to the default.
-        if (t && t.type === 'portal:page-template') return !!(t.page && t.page.descriptor);
-      }
-      return (supported || []).indexOf(c.type) >= 0;
+  if (page && page.fragment) return true;
+  if (page && page.descriptor) return true;
+  if (page && page.template) {
+    if (getTemplate) {
+      var t = getTemplate(page.template);
+      // Explicit template found: XP renders it only when it has a page. Missing template: fall back to the default.
+      if (t && t.type === 'portal:page-template') return !!(t.page && t.page.descriptor);
     }
-    // Page present but neither fragment, descriptor nor template: XP cannot render it.
-    return false;
+    return (supported || []).indexOf(c.type) >= 0;
   }
+  // No page, or page: {} (XP's JS API serialises a null page as an empty object): use the default template.
   return (supported || []).indexOf(c.type) >= 0;
 }
 
