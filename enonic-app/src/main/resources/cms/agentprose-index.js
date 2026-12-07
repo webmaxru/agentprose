@@ -47,7 +47,14 @@ function templateLookup() {
   };
 }
 
-function publicIndex(siteId) {
+/** pageUrl opts: omit branch on master so XP keeps vhost rewriting; force master only off master. */
+function pageUrlParams(id, forceMasterBranch) {
+  var o = { id: id, type: 'absolute' };
+  if (forceMasterBranch) o.branch = 'master';
+  return o;
+}
+
+function publicIndex(siteId, forceMasterBranch) {
   var site = content.get({ key: siteId });
   var cfg = site && content.getSiteConfig({ key: siteId, applicationKey: app.name });
   if (!site || !cfg) return null;
@@ -76,9 +83,9 @@ function publicIndex(siteId) {
   }
   return index.build(hits, {
     site: site,
-    siteUrl: portal.pageUrl({ id: site._id, type: 'absolute', branch: 'master' }),
+    siteUrl: portal.pageUrl(pageUrlParams(site._id, forceMasterBranch)),
     pageUrl: function (c) {
-      return portal.pageUrl({ id: c._id, type: 'absolute', branch: 'master' });
+      return portal.pageUrl(pageUrlParams(c._id, forceMasterBranch));
     },
     generated: new Date().toISOString(),
   });
@@ -86,13 +93,13 @@ function publicIndex(siteId) {
 
 exports.get = function (req) {
   var site = portal.getSite();
+  var master = !req || req.branch === 'master';
   var body =
     site &&
     context.run(ANONYMOUS, function () {
-      return publicIndex(site._id);
+      return publicIndex(site._id, !master);
     });
   if (!body) return { status: 404, headers: { 'Cache-Control': 'private, no-store' } };
-  var master = req && req.branch === 'master';
   return {
     status: 200,
     contentType: 'application/json',

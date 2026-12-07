@@ -207,7 +207,7 @@ test('site index controller: 404 in Guillotine mode or when disabled, JSON other
   const r = get({});
   assert.equal(r.status, 200);
   assert.equal(r.contentType, 'application/json');
-  assert.deepEqual(JSON.parse(r.body).posts.map((p) => p.url), ['master/p1']);
+  assert.deepEqual(JSON.parse(r.body).posts.map((p) => p.url), ['request/p1']);
 });
 
 test('site index controller: built as anonymous on master; public cache only for master requests', () => {
@@ -221,8 +221,11 @@ test('site index controller: built as anonymous on master; public cache only for
   assert.deepEqual(ctx.principals, ['role:system.everyone']);
   assert.equal(master.headers['Cache-Control'], 'public, max-age=300');
   assert.equal(draft.headers['Cache-Control'], 'private, no-store');
-  const urls = calls.filter((c) => c && c.pageUrl).map((c) => c.pageUrl);
-  assert.ok(urls.length > 0 && urls.every((u) => u.branch === 'master'), 'every URL is built for master, whatever branch the request is on');
+  const masterUrls = calls.filter((c) => c && c.pageUrl && !c.pageUrl.branch);
+  const draftUrls = calls.filter((c) => c && c.pageUrl && c.pageUrl.branch === 'master');
+  assert.ok(masterUrls.length > 0, 'master requests omit branch so XP keeps vhost rewriting');
+  assert.ok(draftUrls.length > 0, 'non-master requests force branch=master');
+  assert.equal(JSON.parse(master.body).site.url, 'request/s/');
   assert.equal(JSON.parse(draft.body).site.url, 'master/s/');
 });
 
@@ -246,8 +249,8 @@ test('site index controller: by default lists only renderable content of this si
     : assert.fail('unexpected query ' + q);
   const get = (id) => ({ tpl: template, bare: { type: 'portal:page-template' } })[id] || null;
   const urls = (cfg) => JSON.parse(indexController(cfg, hitsFor, [], { get }).get({ branch: 'master' }).body).posts.map((p) => p.url);
-  assert.deepEqual(urls({}).sort(), ['master/a', 'master/o', 'master/t']);
-  assert.deepEqual(urls({ indexTypes: ['com.ex:person'] }), ['master/p']);
+  assert.deepEqual(urls({}).sort(), ['request/a', 'request/o', 'request/t']);
+  assert.deepEqual(urls({ indexTypes: ['com.ex:person'] }), ['request/p']);
 });
 
 test('site index controller: discovers more than one batch of nested sites', () => {
@@ -278,7 +281,7 @@ test('site index controller: nested sites are excluded in NoQL so they cannot ex
     return q.includes("type IN ('com.ex:article')") ? [page] : [];
   };
   const r = indexController({}, hitsFor, calls).get({ branch: 'master' });
-  assert.deepEqual(JSON.parse(r.body).posts.map((p) => p.url), ['master/a']);
+  assert.deepEqual(JSON.parse(r.body).posts.map((p) => p.url), ['request/a']);
   assert.equal(nested.length, 50);
 });
 
