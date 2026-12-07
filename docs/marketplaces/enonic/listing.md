@@ -22,7 +22,7 @@ Add the app to a site and you are done:
 
 - **One site setting.** A response processor adds one deferred script to every page. Nothing is injected in Content Studio's edit mode.
 - **Nothing from a CDN.** The app serves a fixed agentprose release and the pinned WebMCP polyfill from your own site, fingerprinted and cached.
-- **Whole-site tools on any site.** The app publishes `/agentprose.json`, an index of the site's published content, so agents can list and search everything.
+- **Whole-site tools on any site.** The app publishes `/agentprose.json`, an index of the site's published, everyone-readable pages (or the content types you name), so agents can list and search the site.
 - **Headless too.** Switch the source to Guillotine and agents read published content straight from the Guillotine GraphQL API.
 - **Private by default.** No cookies, no tracking, nothing sent anywhere unless you add an agentprose Cloud key for analytics.
 
@@ -48,12 +48,12 @@ https://github.com/webmaxru/agentprose/tree/main/enonic-app
 - groupId: `no.salnikov`
 - artifactId: `agentprose`
 - App key: `no.salnikov.agentprose`
-- Jar: https://salnikov.no/agentprose/maven/no/salnikov/agentprose/0.1.5/agentprose-0.1.5.jar
+- Jar: https://salnikov.no/agentprose/maven/no/salnikov/agentprose/0.1.6/agentprose-0.1.6.jar
 
 ## Version entry
-- Version: 0.1.5
+- Version: 0.1.6
 - Minimum XP version: 8.0.0
-- Changelog: "First Market release. Bundles agentprose 0.1.5 and the WebMCP polyfill 6.0.3; rendered-pages mode with a site index (/agentprose.json) and Guillotine 8/9 mode."
+- Changelog: "Bundles agentprose 0.1.6 and the WebMCP polyfill. /agentprose.json is built as an anonymous visitor on master (safe for public caching) and by default lists only content that renders as a page; Guillotine 8/9 mode unchanged."
 
 ## License files
 `enonic-app/LICENSE.txt` (MIT) and `enonic-app/NOTICE.txt` (agentprose MIT, WebMCP polyfill MIT, lib-asset and lib-portal Apache-2.0).
