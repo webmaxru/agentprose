@@ -34,6 +34,10 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
       if (r.status() >= 400 && r.url().startsWith(site) && !(path === 'no-such-page/' && r.url().endsWith('no-such-page/'))) problems.push(`HTTP ${r.status()} ${r.url()}`);
     });
     page.on('requestfailed', (r) => problems.push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
+    // PostHog traffic goes through the first-party reverse proxy, never straight to posthog.com.
+    page.on('request', (r) => {
+      if (/(^|\.)posthog\.com$/.test(new URL(r.url()).hostname)) problems.push(`direct PostHog request (expected the reverse proxy): ${r.url()}`);
+    });
     await page.goto(site + path, { waitUntil: 'load' });
     await page.waitForTimeout(1500);
     const m = await page.evaluate(() => ({
