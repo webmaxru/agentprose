@@ -1,5 +1,7 @@
 ---
 // Browser-only PostHog initialization. The inline script preserves the snippet unchanged by Astro.
+// Cookieless: no cookies, localStorage or sessionStorage; PostHog counts visitors with a daily-salted server-side hash.
+// Requires "Enable cookieless tracking" in PostHog project settings (Settings > Project > Web analytics).
 ---
 <script is:inline define:vars={{ apiKey: import.meta.env.PUBLIC_POSTHOG_PROJECT_TOKEN, apiHost: import.meta.env.PUBLIC_POSTHOG_HOST, isDev: import.meta.env.DEV }}>
   if (!apiKey) {
@@ -16,6 +18,7 @@
     // POSTHOG_BROWSER_SNIPPET_END
     posthog.init(apiKey, {
       api_host: apiHost,
+      cookieless_mode: 'always',
       capture_exceptions: {
         capture_unhandled_errors: true,
         capture_unhandled_rejections: true,

@@ -83,6 +83,10 @@ jobs:
         env:
           ASTRO_TELEMETRY_DISABLED: 1
           SITE_URL: ${{ steps.url.outputs.site }}
+          # PostHog runs cookieless (src/components/posthog.astro) on the deployed site only; PR builds stay analytics-free.
+          # Set the public project token as an Actions variable: gh variable set PUBLIC_POSTHOG_PROJECT_TOKEN
+          PUBLIC_POSTHOG_PROJECT_TOKEN: ${{ github.event_name != 'pull_request' && vars.PUBLIC_POSTHOG_PROJECT_TOKEN || '' }}
+          PUBLIC_POSTHOG_HOST: ${{ vars.PUBLIC_POSTHOG_HOST || 'https://eu.i.posthog.com' }}
       - name: Check internal links and anchors
         run: node scripts/check-links.mjs dist
         working-directory: website
