@@ -41,9 +41,13 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
       overflow: document.documentElement.scrollWidth - window.innerWidth,
       h1: document.querySelector('h1')?.textContent?.trim(),
       tools: window.AgentProse?.instance?.tools?.length ?? 0,
+      // PostHog runs cookieless: it must not persist anything in the browser.
+      posthogStorage: [...document.cookie.split(/;\s*/).map((c) => c.split('=')[0]), ...Object.keys(localStorage), ...Object.keys(sessionStorage)]
+        .filter((k) => /^ph_|posthog/i.test(k)),
     }));
     if (m.overflow > 1) problems.push(`horizontal overflow ${m.overflow}px`);
     if (!m.h1) problems.push('no h1');
+    if (m.posthogStorage.length) problems.push(`PostHog stored data in the browser (expected cookieless): ${m.posthogStorage.join(', ')}`);
     if (path === '' ) {
       const r = await page.evaluate(async () => {
         const ready = await window.AgentProse.instance.ready;
