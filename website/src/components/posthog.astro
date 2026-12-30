@@ -17,12 +17,24 @@
     // POSTHOG_BROWSER_SNIPPET_START
     !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],Object.defineProperty(u,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e}}),Object.defineProperty(u.people,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(){return u.toString(1)+".people (stub)"}}),o="capture identify alias people.set people.set_once set_config register register_once unregister opt_out_capturing has_opted_out_capturing opt_in_capturing reset isFeatureEnabled onFeatureFlags getFeatureFlag getFeatureFlagPayload reloadFeatureFlags group updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures getActiveMatchingSurveys getSurveys getNextSurveyStep onSessionId".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
     // POSTHOG_BROWSER_SNIPPET_END
-    posthog.init(apiKey, {
+    // Pinned to the AgentProse project (358745) public token. The Actions variable
+    // PUBLIC_POSTHOG_PROJECT_TOKEN pointed at Is AI-Native (363537), so docs pageviews
+    // on salnikov.no/agentprose/* polluted isainative.dev analytics. apiKey stays the
+    // on/off gate (empty in PR/local builds); fix the variable, then init(apiKey) again.
+    posthog.init('phc_maWRupoj3xuGHfmpuKK32iEYFqyBEcuJJXo3qzj6JBLU', {
       api_host: apiHost,
       // Behind a reverse proxy, toolbar and app links still need the PostHog app (EU) origin.
       ui_host: 'https://eu.posthog.com',
       defaults: '2026-08-30',
       cookieless_mode: 'always',
+      // No session recording, ever: docs analytics is pageviews + named events only.
+      disable_session_recording: true,
+      // Autocapture clicks only, with element text/attributes masked, so search
+      // terms and form values on docs (or linked /login and /signup flows) never
+      // reach PostHog. Named conversion events are captured in Footer.astro.
+      autocapture: { dom_event_allowlist: ['click'] },
+      mask_all_text: true,
+      mask_all_element_attributes: true,
       capture_exceptions: {
         capture_unhandled_errors: true,
         capture_unhandled_rejections: true,
