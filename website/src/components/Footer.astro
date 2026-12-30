@@ -31,6 +31,21 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
       return;
     }
 
+    // Conversion clicks: docs -> agentprose Cloud signup/pricing/login.
+    // Pathname only, no query string, so nothing a visitor typed can leak.
+    const anchor = event.target.closest('a[href]');
+    if (anchor) {
+      try {
+        const url = new URL(anchor.href);
+        if (url.hostname === 'agentprose.cloud') {
+          const conversion = { '/signup': 'signup_clicked', '/pricing': 'pricing_clicked', '/login': 'login_clicked' }[url.pathname.replace(/\/$/, '')];
+          if (conversion) {
+            window.posthog?.capture(conversion, { destination_path: url.pathname, source_path: location.pathname });
+          }
+        }
+      } catch { /* non-URL href: not a conversion click */ }
+    }
+
     const outboundResource = event.target.closest('[data-posthog-outbound]')?.getAttribute('data-posthog-outbound');
     if (outboundResource) {
       window.posthog?.capture('outbound_resource_opened', { resource: outboundResource });
