@@ -1,3 +1,4 @@
+import '@sanity/ui/styles.css'
 import { definePlugin } from 'sanity'
 import { RobotIcon } from '@sanity/icons/Robot'
 import { AgentproseTool } from './AgentproseTool'

@@ -29,7 +29,7 @@ export default defineConfig({
 })
 ```
 
-Works with Sanity Studio v5 and v6 (React 19).
+Works with Sanity Studio v6 and v7 (React 19).
 
 ## Options
 
