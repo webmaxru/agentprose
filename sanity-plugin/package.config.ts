@@ -3,6 +3,7 @@ import {defineConfig} from '@sanity/pkg-utils'
 export default defineConfig({
   dist: 'dist',
   tsconfig: 'tsconfig.dist.json',
+  sideEffects: false,
 
   // Remove this block to enable stricter TSDoc / API Extractor checks
   tsdoc: {
